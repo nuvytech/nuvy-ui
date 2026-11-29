@@ -1,0 +1,252 @@
+name: Segurança
+
+# Kit gratuito de segurança (Semgrep, Trivy fs e npm audit), tudo neste arquivo: o nuvy-ui é público e
+# não pode chamar os workflows reutilizáveis do nuvy-ci (privado). Roda no ubuntu-latest do GitHub
+# (o grupo de runners do PC não aceita repositório público). Lógica copiada do seguranca.yml do nuvy-ci
+# (base/seguranca-ci); mudanças aqui valem para repositório público:
+# - Nenhum artefato é publicado (repo público); o SARIF sobe ao code scanning no mesmo job.
+# - Trivy ignora .trivyignore do PR (--ignorefile vazio) e Semgrep ignora `nosem` (--disable-nosem):
+#   o PR não esconde achado dele mesmo. Só o baseline versionado (revisado no PR) vale.
+# Falha só em achado ALTO/CRÍTICO fora do baseline (.github/seguranca-baseline.txt, uma exceção por
+# linha: ferramenta | id | caminho | justificativa com 10+ caracteres).
+# Workflow à parte da CI e do deploy: nunca segura um deploy já iniciado.
+# PR do Dependabot só roda com o rótulo ci-aprovado.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Rótulo posto no PR tem grupo próprio e não cancela a varredura em andamento.
+  group: seguranca-${{ github.ref }}-${{ github.event.action == 'labeled' && 'rotulo' || 'varredura' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' }}
+
+jobs:
+  varrer-seguranca:
+    name: Semgrep, Trivy e npm audit
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]'
+      && github.event.action != 'labeled') ||
+      (github.event.pull_request.user.login == 'dependabot[bot]' && github.actor != 'dependabot[bot]'
+      && github.event.action == 'labeled' && github.event.label.name == 'ci-aprovado')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Varredura
+        shell: bash
+        env:
+          SEMGREP_IMAGE: semgrep/semgrep:1.186.0@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1
+          TRIVY_IMAGE: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+          NODE_IMAGE: node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+          BASELINE: .github/seguranca-baseline.txt
+          SEMGREP_CONFIGS: p/typescript p/javascript p/java p/secrets p/owasp-top-ten
+          SEMGREP_EXCLUDE: ""
+          TRIVY_SKIP_DIRS: ""
+          NPM_AUDIT: "true"
+          MEM_SEMGREP: 2g
+          MEM_TRIVY: 1g
+        run: |
+          # >>> seguranca-varrer
+          set -euo pipefail
+          src=$PWD
+          out=${SEGURANCA_OUT:-$RUNNER_TEMP/nuvy-seguranca}
+          cache=${SEGURANCA_CACHE:-$HOME/.cache/nuvy-seguranca}
+          summary=${GITHUB_STEP_SUMMARY:-/dev/null}
+          rm -rf -- "$out"
+          vazio=$RUNNER_TEMP/trivy-ignorefile-vazio
+          : > "$vazio"
+          mkdir -p -- "$out" "$cache/trivy"
+          uid=$(id -u)
+          gid=$(id -g)
+          achados=$out/achados.tsv # ferramenta, id, caminho, severidade, linha, mensagem
+          : > "$achados"
+          quebrou=() # ferramentas que não rodaram
+          tempos=()
+          # Container sem privilégio, com o usuário do runner e o checkout só para leitura.
+          rodar() {
+            docker run --rm --init --user "$uid:$gid" -e HOME=/tmp --security-opt no-new-privileges \
+              --cap-drop ALL --pids-limit 512 -v "$src:/src:ro" -v "$out:/out" -w /src "$@"
+          }
+
+          # --- Semgrep
+          t0=$(date +%s)
+          args=()
+          for c in $SEMGREP_CONFIGS; do args+=(--config "$c"); done
+          for e in $SEMGREP_EXCLUDE; do args+=(--exclude "$e"); done
+          rc=0
+          rodar --memory "$MEM_SEMGREP" --cpus 2 -e SEMGREP_SEND_METRICS=off -e SEMGREP_ENABLE_VERSION_CHECK=0 \
+            "$SEMGREP_IMAGE" semgrep scan "${args[@]}" --metrics=off --disable-version-check \
+            --jobs 2 --max-memory 1800 --timeout 20 --timeout-threshold 3 --max-target-bytes 1000000 \
+            --disable-nosem --json-output=/out/semgrep.json --sarif-output=/out/semgrep.sarif --quiet . >/dev/null || rc=$?
+          if [ "$rc" -ne 0 ] || ! jq -e '.results | type == "array"' "$out/semgrep.json" >/dev/null 2>&1; then
+            echo "::error::Semgrep não terminou (código $rc)."
+            quebrou+=(semgrep)
+          else
+            jq -r '.results[]
+              | select((.extra.severity // "" | ascii_upcase) as $s | ["ERROR","HIGH","CRITICAL"] | index($s))
+              | ["semgrep", .check_id, .path, (.extra.severity | ascii_upcase), (.start.line | tostring),
+                 (.extra.message | gsub("[\t\r\n]+"; " ") | .[0:200])] | @tsv' "$out/semgrep.json" >> "$achados"
+          fi
+          tempos+=("Semgrep: $(( $(date +%s) - t0 )) s")
+
+          # --- Trivy (vulnerabilidades, segredos, configuração). O cache é dividido entre os runners
+          # do PC: um Trivy por vez (flock), e ele só baixa o banco quando venceu.
+          t0=$(date +%s)
+          args=(--scanners 'vuln,secret,misconfig' --severity 'HIGH,CRITICAL' --format json
+            --output /out/trivy.json --cache-dir /cache --timeout 8m --quiet --ignorefile /vazio-ignore
+            --skip-dirs '**/node_modules' --skip-dirs '**/.git')
+          for d in $TRIVY_SKIP_DIRS; do args+=(--skip-dirs "$d"); done
+          trivy_fs() {
+            flock -w 900 "$cache/trivy.lock" docker run --rm --init --user "$uid:$gid" -e HOME=/tmp \
+              --security-opt no-new-privileges --cap-drop ALL --pids-limit 512 --memory "$MEM_TRIVY" --cpus 2 \
+              -v "$src:/src:ro" -v "$out:/out" -v "$cache/trivy:/cache" -v "$vazio:/vazio-ignore:ro" -w /src \
+              "$TRIVY_IMAGE" fs "${args[@]}" "$@" . 2>&1 | tee "$out/trivy.log"
+          }
+          rc=0
+          trivy_fs || rc=$?
+          # O Maven Central limita pedidos (429) quando o Trivy busca os POM pai de projeto Maven. Nesse
+          # caso roda de novo sem rede para as dependências (o banco de vulnerabilidades já está no
+          # cache): perde só as versões herdadas de POM remoto, e o job avisa.
+          if [ "$rc" -ne 0 ] && grep -qE '429|Too Many Requests|remote Maven repository' "$out/trivy.log"; then
+            echo "::warning::Maven Central recusou o Trivy (limite de pedidos); varrendo de novo com --offline-scan."
+            rc=0
+            trivy_fs --offline-scan || rc=$?
+          fi
+          if [ "$rc" -ne 0 ] || ! jq -e 'type == "object"' "$out/trivy.json" >/dev/null 2>&1; then
+            echo "::error::Trivy não terminou (código $rc)."
+            quebrou+=(trivy)
+          else
+            rodar --memory "$MEM_TRIVY" -v "$cache/trivy:/cache" "$TRIVY_IMAGE" convert --format sarif \
+              --output /out/trivy.sarif /out/trivy.json || echo "::warning::Não consegui gerar o trivy.sarif."
+            jq -r '.Results[]? | .Target as $t | (
+                (.Vulnerabilities[]? | ["trivy", .VulnerabilityID, $t, .Severity, "",
+                  "\(.PkgName) \(.InstalledVersion) -> \(.FixedVersion // "sem correção"): \(.Title // "")"]),
+                (.Misconfigurations[]? | select(.Status != "PASS") | ["trivy", (.AVDID // .ID), $t, .Severity,
+                  (.CauseMetadata.StartLine // "" | tostring), (.Title // .Message // "")]),
+                (.Secrets[]? | ["trivy", .RuleID, $t, .Severity, (.StartLine // "" | tostring), (.Title // "segredo")])
+              ) | map(tostring | gsub("[\t\r\n]+"; " ") | .[0:200]) | @tsv' "$out/trivy.json" >> "$achados"
+          fi
+          tempos+=("Trivy: $(( $(date +%s) - t0 )) s")
+
+          # --- npm audit (só dependências de produção, só o lockfile, sem instalar nada)
+          if [ "$NPM_AUDIT" = true ]; then
+            t0=$(date +%s)
+            mapfile -t locks < <(git ls-files -- 'package-lock.json' '*/package-lock.json' | grep -v '/node_modules/' || true)
+            for lock in "${locks[@]}"; do
+              dir=$(dirname -- "$lock")
+              nome=$(tr '/' '_' <<<"$dir")
+              rc=0
+              rodar --memory 768m -w "/src/$dir" -e npm_config_cache=/tmp/npm -e npm_config_update_notifier=false \
+                "$NODE_IMAGE" npm audit --omit=dev --audit-level=high --package-lock-only --json \
+                > "$out/npm-audit-$nome.json" || rc=$?
+              # Código 1 com relatório válido = achou vulnerabilidade; erro vem com `.error`.
+              if ! jq -e 'type == "object" and (has("error") | not) and has("vulnerabilities")' \
+                  "$out/npm-audit-$nome.json" >/dev/null 2>&1; then
+                echo "::error file=$lock::npm audit não terminou (código $rc)."
+                quebrou+=("npm:$lock")
+                continue
+              fi
+              jq -r --arg lock "$lock" '[.vulnerabilities[] | .via[] | objects
+                  | select(.severity == "high" or .severity == "critical")
+                  | ["npm", ((.url // "") | (capture("(?<g>GHSA-[0-9a-z-]+)").g // (.source | tostring))), $lock,
+                     (.severity | ascii_upcase), "", "\(.name) \(.range // ""): \(.title // "")"]]
+                | unique[] | map(gsub("[\t\r\n]+"; " ") | .[0:200]) | @tsv' "$out/npm-audit-$nome.json" >> "$achados"
+            done
+            tempos+=("npm audit (${#locks[@]} lockfile(s)): $(( $(date +%s) - t0 )) s")
+          fi
+
+          # --- Baseline
+          apara() { local s=$1; s=${s#"${s%%[![:space:]]*}"}; printf '%s' "${s%"${s##*[![:space:]]}"}"; }
+          b_tool=(); b_id=(); b_path=(); b_usado=(); invalida=0
+          if [ -f "$BASELINE" ]; then
+            n=0
+            while IFS= read -r linha || [ -n "$linha" ]; do
+              n=$((n + 1))
+              linha=${linha%$'\r'}
+              [[ "$linha" =~ ^[[:space:]]*(#|$) ]] && continue
+              IFS='|' read -r f i p j <<<"$linha"
+              f=$(apara "${f:-}"); i=$(apara "${i:-}"); p=$(apara "${p:-}"); j=$(apara "${j:-}")
+              if [ -z "$f" ] || [ -z "$i" ] || [ -z "$p" ] || [ "${#j}" -lt 10 ]; then
+                echo "::error file=$BASELINE,line=$n::Exceção sem ferramenta, id, caminho ou justificativa (mínimo 10 caracteres)."
+                invalida=1
+                continue
+              fi
+              b_tool+=("$f"); b_id+=("$i"); b_path+=("$p"); b_usado+=(0)
+            done < "$BASELINE"
+          fi
+
+          novos=0
+          aceitos=0
+          : > "$out/novos.tsv"
+          sort -u "$achados" -o "$achados"
+          # Separador \x1f: com tab, o read juntaria campos vazios (linha do achado ausente).
+          while IFS=$'\x1f' read -r f i p s l m; do
+            ok=0
+            for k in "${!b_id[@]}"; do
+              # shellcheck disable=SC2053 # o caminho do baseline é glob de propósito
+              if { [ "${b_tool[k]}" = '*' ] || [ "${b_tool[k]}" = "$f" ]; } && [ "${b_id[k]}" = "$i" ] && [[ "$p" == ${b_path[k]} ]]; then
+                ok=1
+                b_usado[k]=1
+              fi
+            done
+            if [ "$ok" = 1 ]; then
+              aceitos=$((aceitos + 1))
+            else
+              novos=$((novos + 1))
+              printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$f" "$i" "$p" "$s" "$l" "$m" >> "$out/novos.tsv"
+              echo "::error file=$p${l:+,line=$l},title=$f $s $i::$m"
+            fi
+          done < <(tr '\t' '\037' < "$achados")
+          for k in "${!b_id[@]}"; do
+            [ "${b_usado[k]}" = 1 ] || echo "::notice file=$BASELINE::Exceção sem achado (pode sair): ${b_tool[k]} | ${b_id[k]} | ${b_path[k]}"
+          done
+
+          {
+            echo "### Segurança: Semgrep, Trivy e npm audit"
+            echo
+            echo "Altas/críticas: **$novos nova(s)**, $aceitos no baseline (\`$BASELINE\`)."
+            echo
+            printf -- '- %s\n' "${tempos[@]}"
+            if [ "${#quebrou[@]}" -gt 0 ]; then echo; echo "Não rodou: ${quebrou[*]}"; fi
+            if [ "$novos" -gt 0 ]; then
+              echo
+              echo '| Ferramenta | Severidade | Id | Arquivo | Detalhe |'
+              echo '| --- | --- | --- | --- | --- |'
+              awk -F '\t' '{ gsub(/\|/, "/"); printf "| %s | %s | `%s` | `%s%s` | %s |\n", $1, $4, $2, $3, ($5 != "" ? ":" $5 : ""), $6 }' "$out/novos.tsv"
+            fi
+          } >> "$summary"
+          echo "Altas/críticas novas: $novos; no baseline: $aceitos; ferramentas que não rodaram: ${#quebrou[@]}"
+          [ "$novos" -eq 0 ] && [ "$invalida" -eq 0 ] && [ "${#quebrou[@]}" -eq 0 ]
+          # <<< seguranca-varrer
+
+      # SARIF direto ao code scanning, no mesmo job (nenhum artefato é publicado). Pula PR de fork
+      # (token sem escrita) e PR do Dependabot. Roda mesmo com achado novo; nunca em cancelamento.
+      - name: Code scanning (Semgrep)
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        continue-on-error: true # SARIF ausente quando a ferramenta não rodou (o job já falha por isso)
+        with:
+          sarif_file: ${{ runner.temp }}/nuvy-seguranca/semgrep.sarif
+          category: semgrep
+      - name: Code scanning (Trivy)
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        continue-on-error: true # SARIF ausente quando a ferramenta não rodou (o job já falha por isso)
+        with:
+          sarif_file: ${{ runner.temp }}/nuvy-seguranca/trivy.sarif
+          category: trivy
