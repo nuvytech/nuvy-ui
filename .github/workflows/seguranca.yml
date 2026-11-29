@@ -1,0 +1,44 @@
+name: Segurança
+
+# Kit gratuito de segurança (Semgrep, Trivy fs e npm audit) do nuvy-ci, fixado por SHA.
+# Workflow à parte da CI e do deploy: nunca segura um deploy já iniciado. Falha só em achado
+# ALTO/CRÍTICO novo; exceções justificadas ficam em .github/seguranca-baseline.txt.
+# PR do Dependabot só roda com o rótulo ci-aprovado (o runner é a máquina do Pedro).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seguranca-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  escolher-runner:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]'
+      && github.event.action != 'labeled') ||
+      (github.event.pull_request.user.login == 'dependabot[bot]' && github.actor != 'dependabot[bot]'
+      && github.event.action == 'labeled' && github.event.label.name == 'ci-aprovado')
+    uses: nuvytech/nuvy-ci/.github/workflows/escolher-runner.yml@424027bea4defb85ad469b6e79607f567b3acdd0
+    secrets:
+      CI_RUNNERS_TOKEN: ${{ secrets.CI_ESCOLHER_RUNNER_TOKEN }}
+
+  seguranca:
+    # Repo público: o SARIF também vai para o code scanning.
+    permissions:
+      contents: read
+      security-events: write
+    needs: escolher-runner
+    uses: nuvytech/nuvy-ci/.github/workflows/seguranca.yml@aa5b60df5239126ce7b2d9667f941f588374406a # base/seguranca-ci
+    with:
+      runs-on: ${{ needs.escolher-runner.outputs.runs_on_docker }}
+      code-scanning: true
