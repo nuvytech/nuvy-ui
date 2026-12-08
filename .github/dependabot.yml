@@ -1,28 +1,34 @@
+# Modelo (nuvytech/nuvy-ci, modelos/): Dependabot padrão. Cada ecossistema com cooldown de 14 dias
+# (versão nova espera duas semanas: dá tempo de um pacote adulterado ser retirado) e minor/patch
+# agrupados num PR só. O nuvy-ci é ignorado: os workflows chamam `@v1`, que anda sozinha.
 version: 2
 updates:
-  - package-ecosystem: "npm"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 3
-    groups:
-      npm-minor-patch:
-        update-types:
-          - "minor"
-          - "patch"
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 3
+    cooldown:
+      default-days: 14
     groups:
       actions-minor-patch:
-        update-types:
-          - "minor"
-          - "patch"
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "nuvytech/nuvy-ci*"
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # Repita o bloco para cada ecossistema do produto (npm, maven, docker...).
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 14
+    groups:
+      npm-minor-patch:
+        update-types: ["minor", "patch"]
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
