@@ -4,9 +4,15 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "monday"
+      time: "03:00"
+      timezone: "America/Cuiaba"
     open-pull-requests-limit: 3
     groups:
-      npm-minor-patch:
+      npm-semanal:
+        applies-to: version-updates
+        patterns:
+          - "*"
         update-types:
           - "minor"
           - "patch"
@@ -17,9 +23,15 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "monday"
+      time: "03:00"
+      timezone: "America/Cuiaba"
     open-pull-requests-limit: 3
     groups:
-      actions-minor-patch:
+      actions-semanal:
+        applies-to: version-updates
+        patterns:
+          - "*"
         update-types:
           - "minor"
           - "patch"
