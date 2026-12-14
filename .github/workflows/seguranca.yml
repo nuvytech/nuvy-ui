@@ -243,14 +243,14 @@ jobs:
       # (token sem escrita) e PR do Dependabot. Roda mesmo com achado novo; nunca em cancelamento.
       - name: Code scanning (Semgrep)
         if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         continue-on-error: true # SARIF ausente quando a ferramenta não rodou (o job já falha por isso)
         with:
           sarif_file: ${{ runner.temp }}/nuvy-seguranca/semgrep.sarif
           category: semgrep
       - name: Code scanning (Trivy)
         if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         continue-on-error: true # SARIF ausente quando a ferramenta não rodou (o job já falha por isso)
         with:
           sarif_file: ${{ runner.temp }}/nuvy-seguranca/trivy.sarif
