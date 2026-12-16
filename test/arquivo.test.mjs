@@ -29,7 +29,7 @@ for (const [nome, css] of [['tema.css', tema], ['layout.css', layout]]) {
 
   test(`${nome}: o botão do campo de arquivo tem mouse em cima, foco visível e desabilitado`, () => {
     const sels = seletores(css).join('\n');
-    assert.match(sels, /:enabled:hover::file-selector-button/);
+    assert.match(sels, /:(enabled|where\(:enabled\)):hover::file-selector-button/);
     assert.match(sels, /:focus-visible::file-selector-button/);
     assert.match(sels, /:disabled::file-selector-button/);
   });
@@ -71,4 +71,37 @@ test('layout.css: botão do arquivo na altura dos controles, com a cara do secun
   assert.match(base, /background: var\(--card\)/);
   assert.match(base, /border: 1px solid var\(--input\)/);
   assert.match(corpo(layout, ".nv-pagina input[type='file'].nv-entrada"), /border: 0/);
+});
+
+// Especificidade (a, b, c) de um seletor simples como os do campo de arquivo: :where() não conta e o
+// pseudo-elemento conta como tipo.
+const especificidade = (sel) => {
+  let s = sel.replace(/:where\([^)]*\)/g, '');
+  const ids = (s.match(/#[\w-]+/g) || []).length;
+  const elementos = (s.match(/::[\w-]+/g) || []).length;
+  s = s.replace(/::[\w-]+/g, '');
+  const classes = (s.match(/\.[\w-]+|\[[^\]]+\]|:[\w-]+/g) || []).length;
+  const tipos = (s.replace(/\.[\w-]+|\[[^\]]+\]|:[\w-]+|#[\w-]+/g, ' ').match(/[a-z][\w-]*/gi) || []).length;
+  return [ids, classes, tipos + elementos];
+};
+const pesaMais = (x, y) => x[0] !== y[0] ? x[0] > y[0] : x[1] !== y[1] ? x[1] > y[1] : x[2] > y[2];
+
+test('layout.css: com o mouse em cima, o foco pelo teclado e a borda de erro do botão de arquivo continuam valendo', () => {
+  for (const botao of BOTOES) {
+    const sels = seletores(layout).filter((s) => s.includes(botao));
+    const posicao = (s) => layout.indexOf(`\n${s} {`);
+    const mouse = sels.find((s) => s.includes(':hover'));
+    assert.ok(mouse, 'sem regra de mouse em cima');
+    for (const outra of [sels.find((s) => s.includes(':focus-visible')), sels.find((s) => s.includes('nv-entrada--invalida'))]) {
+      assert.ok(outra, 'sem regra de foco ou de erro');
+      assert.ok(!pesaMais(especificidade(mouse), especificidade(outra)), `${mouse} pesa mais que ${outra}`);
+      assert.ok(posicao(mouse) < posicao(outra), `${outra} precisa vir depois de ${mouse}`);
+    }
+  }
+});
+
+test('especificidade: conta classe, atributo e pseudo-classe; :where() não conta', () => {
+  assert.deepEqual(especificidade(".nv-pagina input[type='file']:enabled:hover::file-selector-button"), [0, 4, 2]);
+  assert.deepEqual(especificidade(".nv-pagina input[type='file']:where(:enabled):hover::file-selector-button"), [0, 3, 2]);
+  assert.deepEqual(especificidade(".nv-pagina input[type='file']:focus-visible::file-selector-button"), [0, 3, 2]);
 });

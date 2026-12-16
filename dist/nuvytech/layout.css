@@ -795,13 +795,15 @@ summary.nv-botao::-webkit-details-marker {
   transition: background-color var(--nv-mov-rapido) var(--nv-mov-curva), border-color var(--nv-mov-rapido) var(--nv-mov-curva),
     box-shadow var(--nv-mov) var(--nv-mov-curva);
 }
-/* Mouse em cima de qualquer parte do campo (o clique no texto também abre a escolha): fundo e borda do secundário. */
-.nv-pagina input[type='file']:enabled:hover::file-selector-button {
+/* Mouse em cima de qualquer parte do campo (o clique no texto também abre a escolha): fundo e borda do secundário.
+   O :enabled fica dentro de :where() para a regra não pesar mais que as de erro e de foco logo abaixo: com o
+   mouse parado em cima, a borda vermelha e o contorno do foco pelo teclado continuam valendo (vencem pela ordem). */
+.nv-pagina input[type='file']:where(:enabled):hover::file-selector-button {
   background: var(--accent);
   border-color: var(--primary);
   box-shadow: 0 6px 16px -10px color-mix(in oklab, var(--primary) 70%, transparent);
 }
-.nv-pagina input[type='file']:enabled:hover::-webkit-file-upload-button {
+.nv-pagina input[type='file']:where(:enabled):hover::-webkit-file-upload-button {
   background: var(--accent);
   border-color: var(--primary);
   box-shadow: 0 6px 16px -10px color-mix(in oklab, var(--primary) 70%, transparent);
