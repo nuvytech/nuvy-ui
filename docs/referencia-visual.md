@@ -80,6 +80,7 @@ Tabela completa de classes em [como-usar.md](como-usar.md) (seção "Layout padr
 | Botão perigoso | `nv-botao--perigo` | `hlmBtn variant="destructive"` | Excluir |
 | Campo | `nv-entrada`, `nv-rotulo`, `nv-ajuda` | `hlmInput`, `hlmLabel` | formulários, login |
 | Campo com erro | `nv-entrada--invalida`, `nv-erro-campo` | `hlmInput` + `aria-invalid` | validações |
+| Campo de arquivo | `<input type="file">` (com ou sem `nv-entrada`) | `hlmInput type="file"` | importar planilha, enviar foto |
 | Selo | `nv-selo--*` | `hlmBadge` | status de nota e cobrança |
 | Aviso | `nv-aviso--*` | `hlmAlert`, toast | resultado de ações |
 | Cartão, indicador | `nv-cartao`, `nv-indicador` | `hlmCard` | painéis |
@@ -91,6 +92,8 @@ Quem usa o quê, segundo o [como-usar.md](como-usar.md) e a spec:
 - **Angular + spartan** (copiam `tema.css`): CRMSystem, ProjetoDesaparecidos, iddle-app, GerenciamentoCliente, nuvydoc.
 - **Sem JavaScript** (`tokens-escuro.css` + `layout.css`): portal do site-factory e login do Keycloak.
 - **Site da NuvyTech:** seção própria no como-usar.
+
+Campo de arquivo (1.11.0): o botão "Escolher arquivo" do navegador ganha a cara do botão secundário (contorno) em qualquer `<input type="file">`: no `layout.css` com a altura `--nv-controle`, no `tema.css` com a do `hlmBtn variant="outline"` (h-9). O campo perde a caixa e o "Nenhum arquivo escolhido" fica ao lado, na mesma linha. Mouse em cima, foco (contorno cheio por dentro do botão), desabilitado e erro (`aria-invalid` ou `nv-entrada--invalida`) seguem os outros botões.
 
 Os nomes `hlm*` são os da spartan 1.8; confira no `libs/ui` de cada projeto antes de citar uma propriedade. Em 22/10/2026 nenhum checkout local dos projetos irmãos tinha a cópia do tema na branch atual, então a lista acima é a documentada, não uma varredura do código.
 
