@@ -1,4 +1,4 @@
-/* nuvy-ui 1.10.0 — layout padrão NuvyTech (classes nv-). Arquivo gerado: não edite aqui.
+/* nuvy-ui 1.11.0 — layout padrão NuvyTech (classes nv-). Arquivo gerado: não edite aqui.
    Para mudar, edite layout/layout.css no nuvy-ui, rode "npm run gerar" e copie de novo.
    Use junto com tokens-escuro.css (páginas sem JavaScript) ou tokens.css. */
 
@@ -732,6 +732,101 @@ summary.nv-botao::-webkit-details-marker {
 }
 .nv-entrada--total {
   max-width: none;
+}
+/* Campo de arquivo (<input type="file">, com ou sem .nv-entrada): o botão "Escolher arquivo" do navegador
+   vira o botão secundário (contorno), com a altura, o raio, a borda e o foco dos outros botões, nos dois modos.
+   O campo perde a caixa (o botão já é o controle) e o "Nenhum arquivo escolhido" fica ao lado, na mesma linha.
+   As regras de ::-webkit-file-upload-button repetem as de ::file-selector-button para o Safari antigo; ficam
+   separadas porque, num seletor só, o navegador que não conhece um dos dois descarta a regra inteira. */
+.nv-pagina input[type='file'] {
+  max-width: 100%;
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.nv-pagina input[type='file'].nv-entrada {
+  min-height: var(--nv-controle);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.nv-pagina input[type='file']:is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+.nv-pagina input[type='file']:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.nv-pagina input[type='file']::file-selector-button {
+  height: var(--nv-controle);
+  margin: 0 var(--nv-esp-3) 0 0;
+  padding: 0 var(--nv-esp-5);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.005em;
+  color: var(--primary);
+  background: var(--card);
+  border: 1px solid var(--input);
+  border-radius: var(--nv-raio-controle);
+  cursor: pointer;
+  transition: background-color var(--nv-mov-rapido) var(--nv-mov-curva), border-color var(--nv-mov-rapido) var(--nv-mov-curva),
+    box-shadow var(--nv-mov) var(--nv-mov-curva);
+}
+.nv-pagina input[type='file']::-webkit-file-upload-button {
+  height: var(--nv-controle);
+  margin: 0 var(--nv-esp-3) 0 0;
+  padding: 0 var(--nv-esp-5);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.005em;
+  color: var(--primary);
+  background: var(--card);
+  border: 1px solid var(--input);
+  border-radius: var(--nv-raio-controle);
+  cursor: pointer;
+  transition: background-color var(--nv-mov-rapido) var(--nv-mov-curva), border-color var(--nv-mov-rapido) var(--nv-mov-curva),
+    box-shadow var(--nv-mov) var(--nv-mov-curva);
+}
+/* Mouse em cima de qualquer parte do campo (o clique no texto também abre a escolha): fundo e borda do secundário. */
+.nv-pagina input[type='file']:enabled:hover::file-selector-button {
+  background: var(--accent);
+  border-color: var(--primary);
+  box-shadow: 0 6px 16px -10px color-mix(in oklab, var(--primary) 70%, transparent);
+}
+.nv-pagina input[type='file']:enabled:hover::-webkit-file-upload-button {
+  background: var(--accent);
+  border-color: var(--primary);
+  box-shadow: 0 6px 16px -10px color-mix(in oklab, var(--primary) 70%, transparent);
+}
+.nv-pagina input[type='file'].nv-entrada--invalida::file-selector-button {
+  border-color: var(--destructive);
+}
+.nv-pagina input[type='file'].nv-entrada--invalida::-webkit-file-upload-button {
+  border-color: var(--destructive);
+}
+/* Foco pelo teclado: contorno cheio de 2 px por dentro do botão; o navegador corta o que passa da caixa do
+   campo, então o anel de fora (--nv-foco) não apareceria. */
+.nv-pagina input[type='file']:focus-visible::file-selector-button {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+.nv-pagina input[type='file']:focus-visible::-webkit-file-upload-button {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+.nv-pagina input[type='file']:disabled::file-selector-button {
+  cursor: not-allowed;
+}
+.nv-pagina input[type='file']:disabled::-webkit-file-upload-button {
+  cursor: not-allowed;
 }
 .nv-marcador {
   width: 18px;
