@@ -11,6 +11,8 @@ name: Segurança
 # linha: ferramenta | id | caminho | justificativa com 10+ caracteres).
 # Workflow à parte da CI e do deploy: nunca segura um deploy já iniciado.
 # PR do Dependabot só roda com o rótulo ci-aprovado.
+# Varredura completa toda noite (schedule), para CVE nova em dependência que não mudou. O GitHub
+# desliga o schedule de repositório público após 60 dias sem atividade: se parar, reative na aba Actions.
 
 on:
   push:
@@ -18,6 +20,9 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, labeled]
+  # Repositório público: o ubuntu-latest não gasta a cota. Horário fora do das varreduras do nuvy-ci.
+  schedule:
+    - cron: "41 5 * * *"
   workflow_dispatch:
 
 permissions:
@@ -238,14 +243,14 @@ jobs:
       # (token sem escrita) e PR do Dependabot. Roda mesmo com achado novo; nunca em cancelamento.
       - name: Code scanning (Semgrep)
         if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         continue-on-error: true # SARIF ausente quando a ferramenta não rodou (o job já falha por isso)
         with:
           sarif_file: ${{ runner.temp }}/nuvy-seguranca/semgrep.sarif
           category: semgrep
       - name: Code scanning (Trivy)
         if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]')) }}
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         continue-on-error: true # SARIF ausente quando a ferramenta não rodou (o job já falha por isso)
         with:
           sarif_file: ${{ runner.temp }}/nuvy-seguranca/trivy.sarif

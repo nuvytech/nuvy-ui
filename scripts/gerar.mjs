@@ -7,7 +7,7 @@ import { comum, marcas, graficos, forma, escalas } from '../tokens.mjs';
 import { spriteIcones } from '../layout/icones.mjs';
 import { rgb, resolver, pares, HOVER } from './verificar.mjs';
 
-const VERSAO = '1.10.0';
+const VERSAO = '1.11.0';
 export const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const r3 = (n) => Number(n.toFixed(3));
 export function css(v) {
@@ -85,6 +85,84 @@ const HOVER_CSS = `/* Botão primário (e badge que é link) com o mouse em cima
   }
 }
 `;
+// Campo de arquivo: o botão do navegador vira o botão de contorno (outline) da spartan. Cada regra sai duas
+// vezes, com ::file-selector-button e com ::-webkit-file-upload-button (Safari antigo): num seletor só, o
+// navegador que não conhece um dos dois descarta a regra inteira.
+const BOTAO_ARQUIVO = ['::file-selector-button', '::-webkit-file-upload-button'];
+const regraArquivo = (seletor, corpo) =>
+  BOTAO_ARQUIVO.map((p) => `${seletor.replaceAll('::botao', p)} {\n${corpo}}\n`).join('');
+const ARQUIVO_CSS = `/* Campo de arquivo (<input type="file">): o botão "Escolher arquivo" do navegador vira o botão de contorno
+   (outline) da spartan, com a mesma altura (h-9), raio, borda, cor, mouse em cima e foco, nos dois modos.
+   Fora de camada, como as regras acima, para passar por cima dos utilitários file: do hlmInput. O campo com
+   hlmInput perde a caixa (o botão já é o controle) e o "Nenhum arquivo escolhido" fica ao lado, na mesma
+   linha. Não mexe em largura, altura nem display do campo: sr-only e hidden continuam valendo. */
+input[type='file'] {
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+input[type='file'][data-slot='input'] {
+  padding: 0;
+  border-width: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+input[type='file']:is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+input[type='file']:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+${regraArquivo(
+  "input[type='file']::botao",
+  `  height: 2.25rem;
+  margin: 0 0.75rem 0 0;
+  padding: 0 0.875rem;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--foreground);
+  background-color: var(--background);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 0.8);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1), border-color 150ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 150ms cubic-bezier(0.2, 0, 0, 1);
+`,
+)}${regraArquivo(
+  ".dark input[type='file']::botao",
+  `  background-color: color-mix(in oklab, var(--input) 30%, transparent);
+  border-color: var(--input);
+`,
+)}/* Mouse em cima de qualquer parte do campo (o clique no texto também abre a escolha). */
+${regraArquivo(
+  "input[type='file']:enabled:hover::botao",
+  `  background-color: var(--muted);
+`,
+)}${regraArquivo(
+  ".dark input[type='file']:enabled:hover::botao",
+  `  background-color: color-mix(in oklab, var(--input) 50%, transparent);
+`,
+)}${regraArquivo(
+  "input[type='file']:is([aria-invalid='true'], [data-matches-spartan-invalid='true'])::botao",
+  `  border-color: var(--destructive);
+`,
+)}/* Foco pelo teclado: contorno cheio (3:1) de 2 px por dentro do botão; o navegador corta o que passa da
+   caixa do campo, então um anel por fora não apareceria. */
+${regraArquivo(
+  "input[type='file']:focus-visible::botao",
+  `  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+`,
+)}${regraArquivo(
+  "input[type='file']:disabled::botao",
+  `  cursor: not-allowed;
+`,
+)}`;
+
 const TAILWIND = `@theme inline {
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
@@ -137,7 +215,7 @@ function forMarca(marca) {
   const tokens = bloco(':root', completo(marca, 'claro'), extra) + '\n' + bloco('.dark', completo(marca, 'escuro'));
   // Para páginas sem JavaScript (portal do site-factory, login do Keycloak): sempre escuro.
   const escuro = bloco(':root', completo(marca, 'escuro'), { ...extra, 'color-scheme': 'dark' });
-  return { tokens, escuro, tema: tokens + '\n' + TAILWIND + '\n' + HOVER_CSS };
+  return { tokens, escuro, tema: tokens + '\n' + TAILWIND + '\n' + HOVER_CSS + '\n' + ARQUIVO_CSS };
 }
 
 export function jsonTokens() {

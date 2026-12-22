@@ -1,4 +1,4 @@
-/* nuvy-ui 1.10.0 — tema NuvyTech, marca "nuvytech". Arquivo gerado: não edite aqui.
+/* nuvy-ui 1.11.0 — tema NuvyTech, marca "nuvytech". Arquivo gerado: não edite aqui.
    Para mudar, edite tokens.mjs no nuvy-ui, rode "npm run gerar" e copie de novo. */
 
 :root {
@@ -151,4 +151,105 @@
     translate: 0 0;
     scale: 0.98;
   }
+}
+
+/* Campo de arquivo (<input type="file">): o botão "Escolher arquivo" do navegador vira o botão de contorno
+   (outline) da spartan, com a mesma altura (h-9), raio, borda, cor, mouse em cima e foco, nos dois modos.
+   Fora de camada, como as regras acima, para passar por cima dos utilitários file: do hlmInput. O campo com
+   hlmInput perde a caixa (o botão já é o controle) e o "Nenhum arquivo escolhido" fica ao lado, na mesma
+   linha. Não mexe em largura, altura nem display do campo: sr-only e hidden continuam valendo. */
+input[type='file'] {
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+input[type='file'][data-slot='input'] {
+  padding: 0;
+  border-width: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+input[type='file']:is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+input[type='file']:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+input[type='file']::file-selector-button {
+  height: 2.25rem;
+  margin: 0 0.75rem 0 0;
+  padding: 0 0.875rem;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--foreground);
+  background-color: var(--background);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 0.8);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1), border-color 150ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+input[type='file']::-webkit-file-upload-button {
+  height: 2.25rem;
+  margin: 0 0.75rem 0 0;
+  padding: 0 0.875rem;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--foreground);
+  background-color: var(--background);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 0.8);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1), border-color 150ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+.dark input[type='file']::file-selector-button {
+  background-color: color-mix(in oklab, var(--input) 30%, transparent);
+  border-color: var(--input);
+}
+.dark input[type='file']::-webkit-file-upload-button {
+  background-color: color-mix(in oklab, var(--input) 30%, transparent);
+  border-color: var(--input);
+}
+/* Mouse em cima de qualquer parte do campo (o clique no texto também abre a escolha). */
+input[type='file']:enabled:hover::file-selector-button {
+  background-color: var(--muted);
+}
+input[type='file']:enabled:hover::-webkit-file-upload-button {
+  background-color: var(--muted);
+}
+.dark input[type='file']:enabled:hover::file-selector-button {
+  background-color: color-mix(in oklab, var(--input) 50%, transparent);
+}
+.dark input[type='file']:enabled:hover::-webkit-file-upload-button {
+  background-color: color-mix(in oklab, var(--input) 50%, transparent);
+}
+input[type='file']:is([aria-invalid='true'], [data-matches-spartan-invalid='true'])::file-selector-button {
+  border-color: var(--destructive);
+}
+input[type='file']:is([aria-invalid='true'], [data-matches-spartan-invalid='true'])::-webkit-file-upload-button {
+  border-color: var(--destructive);
+}
+/* Foco pelo teclado: contorno cheio (3:1) de 2 px por dentro do botão; o navegador corta o que passa da
+   caixa do campo, então um anel por fora não apareceria. */
+input[type='file']:focus-visible::file-selector-button {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+input[type='file']:focus-visible::-webkit-file-upload-button {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+input[type='file']:disabled::file-selector-button {
+  cursor: not-allowed;
+}
+input[type='file']:disabled::-webkit-file-upload-button {
+  cursor: not-allowed;
 }

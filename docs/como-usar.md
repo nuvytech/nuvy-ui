@@ -220,4 +220,5 @@ Vêm do ProjetoDesaparecidos e do iddle-app. Os detalhes estão em `side-session
 - **Barras de dados neutras:** use `bg-input`, que tem 3:1 contra o fundo. `bg-muted` some no escuro.
 - **Nome acessível:** o Angular tira o espaço entre elementos ("Alfa" + "×2" vira "Alfa×2"). Quando o texto visível precisa entrar no nome acessível (WCAG 2.5.3), use `&ngsp;`.
 - **Botão que fica desabilitado durante a navegação por teclado:** use `aria-disabled="true"` e barre o clique no handler. Com `disabled`, o foco cai no `<body>`. A aparência de desabilitado vem do tema a partir da 1.1.0.
+- **Campo de arquivo:** use `<input hlmInput type="file">` direto, sem esconder o campo atrás de um botão próprio. A partir da 1.11.0 o `tema.css` dá ao botão "Escolher arquivo" a cara do `hlmBtn variant="outline"` nos dois modos; para esconder o campo, `sr-only` e `hidden` continuam valendo.
 - **O que o axe acusa e é da biblioteca:** o `<ol>` do `brn-sonner-toaster` dá violação `list` enquanto um aviso está na tela, e o `hlmAlert` tem `role="alert"` fixo. Liste isso à parte, sem esconder.
