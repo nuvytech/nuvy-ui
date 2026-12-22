@@ -1,0 +1,5 @@
+# Exceções da conformidade da CI (nuvytech/nuvy-ci, CI-PADRAO.md): tipo | arquivo | justificativa.
+# O nuvy-ui é repositório PÚBLICO e o nuvy-ci é privado: o GitHub não deixa repositório público chamar
+# workflow reutilizável de repositório privado (a chamada falha com "workflow file issue").
+seguranca | .github/workflows/seguranca.yml | repositório público não pode chamar o seguranca.yml privado do nuvy-ci; o arquivo é cópia adaptada (sem artefato, sem reutilizável)
+revisao-claude | .github/workflows/revisao-claude.yml | repositório público não pode chamar a revisão do Claude privada do nuvy-ci; sem o workflow, a revisão é manual
