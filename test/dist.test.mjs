@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { join, dirname } from 'node:path';
-import { gerarArquivos } from '../scripts/gerar.mjs';
+import { join, dirname, relative } from 'node:path';
+import { gerarArquivos, VERSAO } from '../scripts/gerar.mjs';
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ler = (p) => readFileSync(join(raiz, 'dist', p), 'utf8');
@@ -16,12 +16,20 @@ test('dist/ está em dia com tokens.mjs (rode "npm run gerar")', () => {
   }
 });
 
+test('dist/ não tem arquivo que o gerador não faz mais', () => {
+  const gerados = new Set(gerarArquivos().keys());
+  const noDisco = readdirSync(join(raiz, 'dist'), { recursive: true, withFileTypes: true })
+    .filter((a) => a.isFile())
+    .map((a) => relative(join(raiz, 'dist'), join(a.parentPath, a.name)).replaceAll('\\', '/'));
+  assert.deepEqual(noDisco.filter((a) => !gerados.has(a)), []);
+});
+
 test('tema.css traz a regra do hover, o contorno cheio e a versão', () => {
   const css = ler('nuvytech/tema.css');
   assert.match(css, /color-mix\(in oklab, var\(--primary\) 85%, var\(--foreground\)\)/);
   assert.match(css, /:is\(\[data-slot='button'\], a\[data-slot='badge'\]\)\.bg-primary:hover/);
   assert.match(css, /@apply border-border outline-ring;/);
-  assert.match(css, /nuvy-ui 1.11.0/);
+  assert.ok(css.includes(`nuvy-ui ${VERSAO} `));
 });
 
 test('tokens-escuro.css é só escuro, direto no :root', () => {
@@ -30,9 +38,9 @@ test('tokens-escuro.css é só escuro, direto no :root', () => {
   assert.doesNotMatch(css, /\.dark \{/);
 });
 
-test('tokens.json tem a versão 1.11.0 e os dois modos', () => {
+test('tokens.json tem a versão do package.json e os dois modos', () => {
   const json = JSON.parse(ler('tokens.json'));
-  assert.equal(json.versao, '1.11.0');
+  assert.equal(json.versao, VERSAO);
   assert.ok(json.marcas.nuvytech.escuro.primary.hex);
   assert.ok(json.marcas.nuvytech.claro.primary.hex);
 });

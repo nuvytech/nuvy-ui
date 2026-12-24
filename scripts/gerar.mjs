@@ -7,8 +7,9 @@ import { comum, marcas, graficos, forma, escalas } from '../tokens.mjs';
 import { spriteIcones } from '../layout/icones.mjs';
 import { rgb, resolver, pares, HOVER } from './verificar.mjs';
 
-const VERSAO = '1.11.0';
 export const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
+// A versão mora só no package.json: subiu lá, `npm run gerar` leva para todo o dist/.
+export const VERSAO = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8')).version;
 const r3 = (n) => Number(n.toFixed(3));
 export function css(v) {
   if (typeof v === 'string' && !v.startsWith('#')) return v; // já é CSS (ex.: com alfa)

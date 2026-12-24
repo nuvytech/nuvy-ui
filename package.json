@@ -10,6 +10,7 @@
   "scripts": {
     "gerar": "node scripts/gerar.mjs",
     "test": "node --test",
+    "conferir-versao": "node scripts/versao.mjs pr",
     "copiar": "node scripts/copiar.mjs",
     "copiar-favicon": "node scripts/copiar-favicon.mjs",
     "favicon": "node scripts/favicon.mjs",

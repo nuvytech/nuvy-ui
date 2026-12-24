@@ -22,7 +22,7 @@ Em poucas linhas, como atende os requisitos.
 - [ ] sem cor fixa, classes com `nv-`
 - [ ] sem dependência npm nova
 - [ ] sem dado pessoal nem segredo
-- [ ] versão subida, se mudou cor ou raio
+- [ ] versão subida, se mudou o que os produtos recebem (`npm run conferir-versao`)
 
 ## Riscos
 
