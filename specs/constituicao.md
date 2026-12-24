@@ -10,9 +10,9 @@ Princípios que valem para toda mudança. Cada um aponta onde o repositório já
 6. **Prefixo `nv-` em toda classe do layout** e uso só de variáveis que o tema define. Prova: `test/layout.test.mjs`.
 7. **Acessibilidade por padrão.** Foco visível com contorno cheio, botão de ícone com `aria-label`, movimento reduzido respeitado, gaveta fechada fora do Tab. Prova: `test/acoes-icones.test.mjs`, `test/layout-lateral.test.mjs`, `test/transicoes.test.mjs`.
 8. **Sem dependências npm e sem rede no uso.** O repositório não tem dependências (Node 22 ou mais novo). Cada projeto recebe uma cópia do arquivo gerado; o build do projeto não busca nada daqui. Fonte: `README.md`, `scripts/copiar.mjs`.
-9. **Versão sobe junto.** Mudança em cor ou raio sobe a versão em `package.json` e em `scripts/gerar.mjs` (`VERSAO`). Fonte: `docs/como-usar.md`.
+9. **Versão sobe junto.** Mudança no que os produtos recebem (`dist/`, `layout/`, `logo/`, `modelos/`, `tokens.mjs` ou o que o `package.json` exporta) sobe a versão no `package.json`, a única fonte dela. Depois do merge a CI cria a tag `vX.Y.Z`; tag existente nunca muda de lugar. Prova: `scripts/versao.mjs`, `test/versao.test.mjs`.
 10. **Dados fictícios.** Exemplos, prévias e testes não trazem dado pessoal, de cliente, segredo nem chave. Fonte: `README.md` (modelo "com dados fictícios"). Ver RNF-007 em `000-estado-atual`.
-11. **Testes e CI verdes antes de mesclar.** O CI roda `npm test`; as actions são fixadas por SHA e as permissões são só de leitura. Prova: `.github/workflows/ci.yml`.
+11. **Testes e CI verdes antes de mesclar.** O CI roda `npm test`; as actions são fixadas por SHA e as permissões são só de leitura, menos no job que cria a tag da versão na main. Prova: `.github/workflows/ci.yml`.
 12. **Dependabot sem troca de versão principal.** Prova: `.github/dependabot.yml`.
 13. **Mudança que afeta projetos consumidores é compatível ou vem avisada.** Nomes de tokens, classes e API não mudam sem versão nova e nota. Fonte: `docs/awwwards-rodadas.md`. [A CONFIRMAR] se há regra escrita de versionamento.
 
