@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { copiar } from '../scripts/copiar.mjs';
+import { VERSAO } from '../scripts/gerar.mjs';
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const tema = readFileSync(join(raiz, 'dist/nuvytech/tema.css'), 'utf8');
@@ -20,7 +21,7 @@ test('copia o tema para src/styles/nuvy-tema.css de um projeto novo', () => {
   assert.equal(r.destino, join(pasta, 'src', 'styles', 'nuvy-tema.css'));
   assert.equal(readFileSync(r.destino, 'utf8'), tema);
   assert.equal(r.versaoAntiga, null);
-  assert.equal(r.versaoNova, '1.11.0');
+  assert.equal(r.versaoNova, VERSAO);
 });
 
 test('ao copiar por cima, informa a versão que estava lá', () => {

@@ -207,7 +207,7 @@ Em vez de botões grandes em cada linha, a última coluna se chama **Ações**, 
 1. Edite `tokens.mjs`.
 2. Rode `npm run gerar`.
 3. Rode `npm test`. O teste de contraste reprova se alguma combinação cair abaixo do AA.
-4. Suba a versão em `package.json` e em `scripts/gerar.mjs` (`VERSAO`). Uma cor ou um raio novos sobem a versão menor.
+4. Suba a versão em `package.json` (só lá) e rode `npm run gerar` de novo. Uma cor ou um raio novos sobem a versão menor.
 5. Abra um PR. Depois, rode `npm run copiar` em cada projeto, que abre o próprio PR.
 
 Para ver as cores, rode `npm run previa` e abra `previa/tema-nuvytech.html`.
