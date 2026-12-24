@@ -15,10 +15,10 @@ Os produtos instalam por `github:nuvytech/nuvy-ui#vX.Y.Z`. A tag era feita à m�
 ## Requisitos funcionais
 
 - RF-001 Push na main com os testes verdes cria a tag `vX.Y.Z` do `package.json` no próprio commit, se ela não existe.
-- RF-002 Tag existente nunca é movida nem apagada.
+- RF-002 Tag existente nunca é movida nem apagada. Se a criação falhar, a CI busca as tags de novo: verde só se a tag já existe com o mesmo conteúdo.
 - RF-003 Versão inválida ou menor que a última marcada falha com o motivo.
 - RF-004 Na main, conteúdo entregue diferente do da tag da mesma versão falha (dois PRs que subiram para o mesmo número).
-- RF-005 No PR, mudar o que os produtos recebem sem subir a versão falha dizendo os arquivos e o que fazer.
+- RF-005 No PR, mudar o que os produtos recebem sem subir a versão falha dizendo os arquivos e o que fazer. Fora da CI, a conferência avisa quando há mudança sem commit nesses caminhos ou no `package.json`.
 - RF-006 A versão mora só no `package.json`; o gerador a lê de lá.
 
 O que os produtos recebem: `dist/`, `layout/`, `logo/`, `modelos/`, `tokens.mjs` e os campos do `package.json` que mudam a instalação ou o que é exportado (todos, menos `version`, `description`, `scripts` e `devDependencies`).

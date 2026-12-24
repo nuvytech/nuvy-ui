@@ -2,6 +2,7 @@
 // versão nova não chega a ninguém. A CI (.github/workflows/ci.yml) usa os dois comandos:
 //   node scripts/versao.mjs pr [base]   no PR: falha se o que os produtos recebem muda sem subir a versão
 //   node scripts/versao.mjs marcar      na main: diz qual tag criar (saída "tag") ou falha explicando
+// O "pr" também avisa (sem falhar) quando há mudança sem commit no que é entregue: ela fica fora da conta.
 // Este script só lê o git; quem cria a tag é o passo da CI. Tag existente nunca é movida nem apagada.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
@@ -61,7 +62,8 @@ export function conferirPr({ versaoBase, versao, mudou, tags }) {
 }
 
 // tagsNaHistoria: só as tags de commits anteriores a este (ou dele mesmo). Assim, reexecutar a CI de um
-// commit antigo não compara com uma tag feita depois. mudou: diferença entre a tag desta versão e agora.
+// commit antigo não compara com uma tag feita depois. mudou: diferença entre a tag desta versão e agora,
+// esteja a tag na história ou não (outra execução pode ter marcado um commit mais novo).
 export function decidirMarca({ versao, tags, tagsNaHistoria, mudou }) {
   if (!lerVersao(versao)) return { erro: invalida(versao) };
   const ultima = ultimaVersao(tagsNaHistoria);
@@ -70,9 +72,9 @@ export function decidirMarca({ versao, tags, tagsNaHistoria, mudou }) {
   }
   const tag = `v${versao}`;
   if (!tags.includes(tag)) return { tag };
-  if (tagsNaHistoria.includes(tag) && mudou.length) {
+  if (mudou.length) {
     return {
-      erro: `O que os produtos recebem mudou (${listar(mudou)}) depois da tag ${tag}, que não pode mudar de lugar. ${comoSubir(versao)}`,
+      erro: `O que os produtos recebem mudou (${listar(mudou)}) em relação à tag ${tag}, que não pode mudar de lugar. ${comoSubir(versao)}`,
     };
   }
   return { nada: `A tag ${tag} já existe; nada a fazer.` };
@@ -88,6 +90,14 @@ function mudouDesde(ref) {
   return arquivos;
 }
 
+function semCommit() {
+  const caminhos = [...ENTREGUE, 'package.json'];
+  return [
+    ...linhas(git('diff', '--name-only', '--no-renames', 'HEAD', '--', ...caminhos)),
+    ...linhas(git('ls-files', '--others', '--exclude-standard', '--', ...caminhos)),
+  ];
+}
+
 function falhar(mensagem) {
   const texto = mensagem.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
   console.error(process.env.GITHUB_ACTIONS || process.env.GITHUB_OUTPUT ? `::error title=Versão do pacote::${texto}` : mensagem);
@@ -98,6 +108,10 @@ function principal([comando, base = 'origin/main']) {
   const versao = pacoteEm('HEAD').version;
   const tags = linhas(git('tag', '--list'));
   if (comando === 'pr') {
+    const pendentes = semCommit();
+    if (pendentes.length) {
+      console.warn(`Aviso: há mudança sem commit em ${listar(pendentes)}. Esta conferência só olha o que já está no commit.`);
+    }
     const origem = git('merge-base', base, 'HEAD');
     const erro = conferirPr({ versaoBase: pacoteEm(origem).version, versao, mudou: mudouDesde(origem), tags });
     if (erro) return falhar(erro);
@@ -105,7 +119,7 @@ function principal([comando, base = 'origin/main']) {
   } else if (comando === 'marcar') {
     const tagsNaHistoria = linhas(git('tag', '--list', '--merged', 'HEAD'));
     const tag = `v${versao}`;
-    const mudou = tagsNaHistoria.includes(tag) ? mudouDesde(`refs/tags/${tag}`) : [];
+    const mudou = tags.includes(tag) ? mudouDesde(`refs/tags/${tag}`) : [];
     const r = decidirMarca({ versao, tags, tagsNaHistoria, mudou });
     if (r.erro) return falhar(r.erro);
     if (r.nada) return console.log(r.nada);

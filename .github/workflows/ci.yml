@@ -40,8 +40,9 @@ jobs:
         run: node scripts/versao.mjs pr HEAD^1
 
   # Cria a tag vX.Y.Z do package.json quando ela ainda não existe (os produtos instalam pela tag). Só
-  # cria: a API recusa tag que já existe, e nada aqui move ou apaga. O "testes" acima já provou que o
-  # dist/ está em dia neste mesmo commit.
+  # cria: a API recusa tag que já existe, e nada aqui move ou apaga. Se a criação falhar, o passo
+  # busca as tags de novo e só fica verde se a tag já existe com o mesmo conteúdo. O "testes" acima já
+  # provou que o dist/ está em dia neste mesmo commit.
   marcar:
     name: Marcar versão
     needs: testes
@@ -67,5 +68,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.versao.outputs.tag }}
         run: |
-          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
-          echo "Tag \`$TAG\` criada em \`$GITHUB_SHA\`." >> "$GITHUB_STEP_SUMMARY"
+          if gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent; then
+            echo "Tag \`$TAG\` criada em \`$GITHUB_SHA\`." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Outra execução pode ter criado a tag no meio tempo. O token só vale para esta busca.
+          git -c credential.helper= -c credential.helper='!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f' fetch --quiet --tags origin
+          # O script falha sozinho se a tag tem outro conteúdo; se pede a tag de novo, ela não existe.
+          falta=$(mktemp)
+          GITHUB_OUTPUT="$falta" node scripts/versao.mjs marcar
+          if [ -s "$falta" ]; then
+            echo "::error title=Versão do pacote::A tag $TAG não foi criada. Veja o erro da API acima e rode o job de novo."
+            exit 1
+          fi

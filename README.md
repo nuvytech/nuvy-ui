@@ -42,8 +42,8 @@ A referência visual (cores, tipografia, escalas, estados e componentes) está e
 
 Os produtos instalam por `github:nuvytech/nuvy-ui#vX.Y.Z`, então versão sem tag não chega a ninguém. A CI cuida disso:
 
-- **No PR**, o check `testes` falha se muda o que os produtos recebem (`dist/`, `layout/`, `logo/`, `modelos/`, `tokens.mjs` ou o que o `package.json` exporta) sem subir a `version` do `package.json`. Suba a versão, rode `npm run gerar` e inclua o `dist/` no PR. Para conferir antes do push: `npm run conferir-versao` (compara os commits do ramo com `origin/main`).
-- **Na main**, com os testes verdes, o job "Marcar versão" cria a tag `vX.Y.Z` se ela ainda não existe. Ele nunca move nem apaga tag. Versão inválida, menor que a última marcada, ou conteúdo mudado sem versão nova deixam a CI da main vermelha com o motivo.
+- **No PR**, o check `testes` falha se muda o que os produtos recebem (`dist/`, `layout/`, `logo/`, `modelos/`, `tokens.mjs` ou o que o `package.json` exporta) sem subir a `version` do `package.json`. Suba a versão, rode `npm run gerar` e inclua o `dist/` no PR. Para conferir antes do push: `npm run conferir-versao` (compara os commits do ramo com `origin/main` e avisa se há mudança sem commit nos caminhos entregues ou no `package.json`).
+- **Na main**, com os testes verdes, o job "Marcar versão" cria a tag `vX.Y.Z` se ela ainda não existe. Ele nunca move nem apaga tag; se a criação falhar, busca as tags de novo e só termina verde se a tag já existe com o mesmo conteúdo. Versão inválida, menor que a última marcada, ou conteúdo mudado sem versão nova deixam a CI da main vermelha com o motivo.
 
 Número: o último sobe em correção (1.11.1); o do meio, em novidade ou mudança de aparência (1.12.0); o primeiro, quando algo que os produtos usam some ou muda de nome (2.0.0).
 

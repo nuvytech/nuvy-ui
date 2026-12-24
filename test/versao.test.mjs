@@ -1,7 +1,7 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -102,9 +102,20 @@ test('main: reexecutar um commit antigo não reclama da tag feita depois dele', 
   assert.match(r.nada, /v1\.9\.0 já existe/);
 });
 
+// Só as pastas criadas por este arquivo; são apagadas no fim.
+const pastas = [];
+function pastaTemporaria() {
+  const pasta = mkdtempSync(join(tmpdir(), 'nuvy-ui-versao-'));
+  pastas.push(pasta);
+  return pasta;
+}
+after(() => {
+  for (const pasta of pastas) rmSync(pasta, { recursive: true, force: true });
+});
+
 // Repositório de mentira, para conferir a leitura do git de ponta a ponta.
 function repositorio() {
-  const pasta = mkdtempSync(join(tmpdir(), 'nuvy-ui-versao-'));
+  const pasta = pastaTemporaria();
   const git = (...args) =>
     execFileSync('git', ['-c', 'user.name=Teste', '-c', 'user.email=teste@exemplo.com', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args], { cwd: pasta, stdio: 'pipe' });
   const gravar = (caminho, texto) => {
@@ -125,7 +136,7 @@ function repositorio() {
   gravar('README.md', 'a');
   commit('inicio');
   git('tag', 'v1.0.0');
-  return { git, gravar, versao, commit, rodar };
+  return { pasta, git, gravar, versao, commit, rodar };
 }
 
 test('git: o PR só falha quando muda o que os produtos recebem', () => {
@@ -172,4 +183,120 @@ test('git: base que não existe falha, nunca passa calada', () => {
   const r = repositorio();
   assert.notEqual(r.rodar('pr', 'nao-existe').codigo, 0);
   assert.notEqual(r.rodar('outra-coisa').codigo, 0);
+});
+
+test('main: tag fora da história com conteúdo diferente falha; com o mesmo conteúdo, nada a fazer', () => {
+  const fora = { tags: ['v1.9.0', 'v1.11.0'], tagsNaHistoria: ['v1.9.0'] };
+  assert.match(marca({ ...fora, mudou: ['tokens.mjs'] }).erro, /tokens\.mjs.*v1\.11\.0/);
+  assert.match(marca(fora).nada, /v1\.11\.0 já existe/);
+});
+
+test('git: conferir o PR avisa de mudança sem commit no que é entregue ou no package.json', () => {
+  const r = repositorio();
+  assert.doesNotMatch(r.rodar('pr', 'main').texto, /sem commit/);
+
+  r.gravar('README.md', 'b');
+  assert.doesNotMatch(r.rodar('pr', 'main').texto, /sem commit/);
+
+  r.gravar('dist/tema.css', 'b');
+  r.gravar('layout/novo.css', 'a');
+  r.versao('1.0.1');
+  const aviso = r.rodar('pr', 'main');
+  assert.equal(aviso.codigo, 0);
+  assert.match(aviso.texto, /sem commit/);
+  for (const arquivo of ['dist/tema.css', 'layout/novo.css', 'package.json']) assert.ok(aviso.texto.includes(arquivo), arquivo);
+  assert.ok(!aviso.texto.includes('README.md'));
+
+  r.git('add', 'dist/tema.css');
+  assert.match(r.rodar('pr', 'main').texto, /sem commit.*dist\/tema\.css/);
+});
+
+// O passo "Criar a tag" do ci.yml, rodado de verdade com um "gh" de mentira.
+const passo = readFileSync(join(raiz, '.github', 'workflows', 'ci.yml'), 'utf8')
+  .replace(/\r/g, '')
+  .split('- name: Criar a tag\n')[1]
+  .split('run: |\n')[1]
+  .split('\n')
+  .map((linha) => linha.slice(10))
+  .join('\n');
+// No Windows, "bash" solto é o do WSL: usar o que vem com o Git.
+const bash =
+  process.platform === 'win32'
+    ? join(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), '..', '..', '..', 'bin', 'bash.exe')
+    : 'bash';
+
+// gh: o que o "gh" de mentira faz. depois: commit novo na origem, feito após o checkout desta execução.
+function criarTag({ gh, depois }) {
+  const origem = repositorio();
+  origem.versao('1.1.0');
+  origem.commit('versao');
+  const clone = pastaTemporaria();
+  execFileSync('git', ['clone', '-q', origem.pasta, clone], { stdio: 'pipe' });
+  mkdirSync(join(clone, 'scripts'));
+  writeFileSync(join(clone, 'scripts', 'versao.mjs'), readFileSync(SCRIPT));
+  depois?.(origem);
+  const resumo = join(clone, '.git', 'resumo.txt');
+  writeFileSync(resumo, '');
+  const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: clone, encoding: 'utf8' }).trim();
+  const r = spawnSync(bash, ['--noprofile', '--norc', '-e', '-c', `gh() { ${gh}; }\n${passo}`], {
+    cwd: clone,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      TAG: 'v1.1.0',
+      GH_TOKEN: 'falso',
+      GITHUB_SHA: sha,
+      GITHUB_REPOSITORY: 'teste/teste',
+      GITHUB_ACTIONS: 'true',
+      GITHUB_STEP_SUMMARY: resumo,
+      ORIGEM: origem.pasta,
+      TMPDIR: join(clone, '.git'),
+    },
+  });
+  return { codigo: r.status, texto: r.stdout + r.stderr, resumo: readFileSync(resumo, 'utf8') };
+}
+
+// Outra execução cria a tag na origem e o POST desta falha.
+const outraCriou = 'git -C "$ORIGEM" -c tag.gpgsign=false tag "$TAG"; return 1';
+
+test('CI: POST que dá certo registra a tag no resumo', () => {
+  const r = criarTag({ gh: 'return 0' });
+  assert.equal(r.codigo, 0, r.texto);
+  assert.match(r.resumo, /v1\.1\.0/);
+});
+
+test('CI: POST falha e a tag já existe com o mesmo conteúdo, termina verde', () => {
+  const mesmo = criarTag({ gh: outraCriou });
+  assert.equal(mesmo.codigo, 0, mesmo.texto);
+  assert.equal(mesmo.resumo, '');
+  const soDocs = criarTag({
+    gh: outraCriou,
+    depois: (o) => {
+      o.gravar('README.md', 'b');
+      o.commit('docs');
+    },
+  });
+  assert.equal(soDocs.codigo, 0, soDocs.texto);
+});
+
+test('CI: POST falha e a tag existe com outro conteúdo, falha com a mensagem do script', () => {
+  const r = criarTag({
+    gh: outraCriou,
+    depois: (o) => {
+      o.gravar('dist/tema.css', 'b');
+      o.commit('tema sem versão');
+    },
+  });
+  assert.equal(r.codigo, 1, r.texto);
+  assert.match(r.texto, /::error title=Versão do pacote::.*dist\/tema\.css/);
+});
+
+test('CI: POST falha e a tag continua faltando, falha', () => {
+  const r = criarTag({ gh: 'return 1' });
+  assert.equal(r.codigo, 1, r.texto);
+  assert.match(r.texto, /::error title=Versão do pacote::.*v1\.1\.0/);
+});
+
+test('CI: o passo nunca força nem move tag', () => {
+  assert.doesNotMatch(passo, /--force|force=|PATCH|DELETE|git (-\S+ )*push/);
 });
