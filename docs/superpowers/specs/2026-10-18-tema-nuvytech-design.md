@@ -161,7 +161,7 @@ previa/                       # a página de prévia
 - `dist/` é versionado, para quem copia não precisar rodar nada.
 - O protótipo de `tokens.mjs`, do gerador e da verificação já existe e gerou a prévia.
 - A estrutura em `dist/nuvytech/` deixa espaço para outra marca no futuro, sem uso agora.
-- Criar o repositório no GitHub depende do OK do Pedro. Até lá, o nuvy-ui fica só em `C:\Users\boduc\Desktop\projetos\claude\nuvy-ui`.
+- Criar o repositório no GitHub depende do OK do Pedro. Até lá, o nuvy-ui fica só na pasta local de trabalho.
 
 ### 9. Como cada tipo de projeto usa o tema
 
